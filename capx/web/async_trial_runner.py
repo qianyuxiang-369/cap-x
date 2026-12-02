@@ -27,6 +27,7 @@ from capx.utils.launch_utils import (
     _get_visual_feedback,
     _parse_multi_turn_decision,
     _save_trial_artifacts,
+    _validate_vdm_feedback,
 )
 from capx.utils.video_utils import _write_video
 from capx.web.models import (
@@ -295,16 +296,17 @@ async def run_trial_async(
             initial_env_description_out = await asyncio.to_thread(
                 _query_model, visual_differencing_args, initial_env_description_prompt
             )
-            initial_env_description = initial_env_description_out["content"]
-            initial_visual_differencing_feedback = f"The initial state of the environment is described as follows:\n{initial_env_description}"
-            obs["full_prompt"][-1]["content"][0]["text"] += f"\n\n{initial_visual_differencing_feedback}"
+            initial_env_description = _validate_vdm_feedback(initial_env_description_out["content"])
+            if initial_env_description is not None:
+                initial_visual_differencing_feedback = f"The initial state of the environment is described as follows:\n{initial_env_description}"
+                obs["full_prompt"][-1]["content"][0]["text"] += f"\n\n{initial_visual_differencing_feedback}"
 
-            await emit(EnvironmentInitEvent(
-                session_id=session.session_id,
-                status="description_complete",
-                message="Environment description ready",
-                description_content=initial_env_description,
-            ))
+                await emit(EnvironmentInitEvent(
+                    session_id=session.session_id,
+                    status="description_complete",
+                    message="Environment description ready",
+                    description_content=initial_env_description,
+                ))
 
         # Display the prompt to the user before generation starts
         prompt_text = ""
@@ -616,7 +618,9 @@ async def run_trial_async(
                     img_diff_response = await asyncio.to_thread(
                         _query_model, visual_differencing_args, visual_differencing_prompt
                     )
-                    visual_differencing_feedback = img_diff_response.get("content") if img_diff_response else None
+                    visual_differencing_feedback = _validate_vdm_feedback(
+                        img_diff_response.get("content") if img_diff_response else None
+                    )
 
                     # Emit image analysis event for visualization
                     if visual_differencing_feedback:

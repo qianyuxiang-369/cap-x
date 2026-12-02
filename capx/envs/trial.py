@@ -43,6 +43,7 @@ from capx.utils.launch_utils import (
     _get_visual_feedback,
     _parse_multi_turn_decision,
     _save_trial_artifacts,
+    _validate_vdm_feedback,
 )
 from capx.utils.video_utils import _encode_video_base64, _write_video
 
@@ -282,10 +283,11 @@ def _capture_initial_visual_feedback(
             visual_differencing_args, task_description, initial_base64,
             wrist_image_base64=initial_wrist_base64,
         )
-        feedback = f"The initial state of the environment is described as follows:\n{description}"
-        obs["full_prompt"][-1]["content"][0]["text"] += f"\n\n{feedback}"
-        if args.debug:
-            print(description)
+        if description is not None:
+            feedback = f"The initial state of the environment is described as follows:\n{description}"
+            obs["full_prompt"][-1]["content"][0]["text"] += f"\n\n{feedback}"
+            if args.debug:
+                print(description)
 
     return visual_feedback_imgs, visual_feedback_base64_history, task_description
 
@@ -295,7 +297,7 @@ def _describe_initial_scene(
     task_description: str,
     image_base64: str,
     wrist_image_base64: str | None = None,
-) -> str:
+) -> str | None:
     """Query a VLM to describe the initial environment state."""
     user_content: list[dict[str, Any]] = [
         {"type": "text", "text": task_description},
@@ -327,7 +329,7 @@ def _describe_initial_scene(
         },
         {"role": "user", "content": user_content},
     ]
-    return _query_model(visual_differencing_args, prompt)["content"]
+    return _validate_vdm_feedback(_query_model(visual_differencing_args, prompt)["content"])
 
 
 def _get_visual_differencing_feedback(
@@ -384,7 +386,7 @@ def _get_visual_differencing_feedback(
         },
         {"role": "user", "content": user_content},
     ]
-    return _query_model(visual_differencing_args, prompt)["content"]
+    return _validate_vdm_feedback(_query_model(visual_differencing_args, prompt)["content"])
 
 
 # ---------------------------------------------------------------------------
@@ -460,7 +462,7 @@ def _get_video_differencing_feedback(
         },
         {"role": "user", "content": user_content},
     ]
-    return _query_model(visual_differencing_args, prompt)["content"]
+    return _validate_vdm_feedback(_query_model(visual_differencing_args, prompt)["content"])
 
 
 # ---------------------------------------------------------------------------

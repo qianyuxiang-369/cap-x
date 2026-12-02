@@ -4,7 +4,11 @@ from unittest.mock import Mock
 import pytest
 
 from capx.envs import trial
-from capx.utils.launch_utils import _get_vdm_task_context
+from capx.utils.launch_utils import (
+    _build_multi_turn_decision_prompt,
+    _get_vdm_task_context,
+    _validate_vdm_feedback,
+)
 
 
 @pytest.mark.parametrize(
@@ -56,3 +60,39 @@ def test_cli_uses_filtered_context_without_changing_the_code_prompt(monkeypatch)
         f"{prompt}\n\nThe initial state of the environment is described as follows:\n"
         "The drawer is closed."
     )
+
+
+@pytest.mark.parametrize("description", [
+    "The drawer is closed.",
+    "Done",
+    "- The red cube moved.\n- The gripper is open.",
+])
+def test_vdm_accepts_scene_text(description):
+    assert _validate_vdm_feedback(description) == description
+
+
+def test_vdm_rejects_python_code_fence():
+    assert _validate_vdm_feedback("Proposed fix:\n```python\nopen_gripper()\n```") is None
+
+
+def test_cli_never_forwards_archived_vdm_python_to_coder(monkeypatch):
+    # Opening lines from the archived Cube Stack seed 7 VDM reply.
+    reply = (
+        'import numpy as np\n\n'
+        'obs = get_observation()\n'
+        'rgb = obs["robot0_robotview"]["images"]["rgb"]\n'
+    )
+    obs = {"full_prompt": [{"role": "user", "content": [{"type": "text", "text": "Stack the cubes."}]}]}
+    args = SimpleNamespace(model=next(iter(trial.VLM_MODELS)), debug=False)
+    env = SimpleNamespace(render=lambda: None)
+    monkeypatch.setattr(trial, "_get_visual_feedback", lambda env: ("first-frame", None))
+    monkeypatch.setattr(trial, "_query_model", lambda *args: {"content": reply})
+
+    _, frames, context = trial._capture_initial_visual_feedback(
+        env, obs, {"use_visual_feedback": False, "use_img_differencing": True}, args, args,
+    )
+    assert obs["full_prompt"][-1]["content"][0]["text"] == "Stack the cubes."
+    changes = trial._get_visual_differencing_feedback(args, context, [*frames, "second-frame"])
+    assert changes is None
+    prompt = _build_multi_turn_decision_prompt(obs, "Review the execution.", None, changes)
+    assert "import numpy" not in str(prompt)

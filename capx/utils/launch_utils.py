@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import base64
 import copy
 import io
@@ -9,6 +10,7 @@ import json
 import logging
 import multiprocessing
 import os
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -334,6 +336,24 @@ def _get_vdm_task_context(prompt_text: str) -> str:
         if not line.lstrip().lower().startswith(code_only_prefixes)
     )
     return task + separator + api_reference
+
+
+def _validate_vdm_feedback(content: str | None) -> str | None:
+    """Drop empty replies and Python responses before they reach the coding agent."""
+    if not content or not content.strip():
+        return None
+    if not re.search(r"^[ \t]*```[ \t]*(?:python|py)\b", content, re.IGNORECASE | re.MULTILINE):
+        try:
+            response = ast.parse(content.strip())
+        except SyntaxError:
+            return content
+        # Some short descriptions also parse as expressions, such as "Done".
+        if all(isinstance(statement, ast.Expr) for statement in response.body) and not any(
+            isinstance(node, ast.Call) for node in ast.walk(response)
+        ):
+            return content
+    logging.getLogger(__name__).warning("Discarded VDM response containing Python code")
+    return None
 
 
 def _get_visual_feedback(
