@@ -3,6 +3,7 @@ import base64
 import functools
 import io
 import logging
+import os
 from typing import Any, List, Tuple
 
 import numpy as np
@@ -237,10 +238,22 @@ def main(
     device: str = "cuda",
     port: int = 8114,
     host: str = "127.0.0.1",
+    checkpoint: str | None = None,
 ):
     global _MODEL, _PROCESSOR, _DEVICE
 
     _DEVICE = device
+
+    # Local checkpoint resolution: CLI arg > SAM3_CHECKPOINT env var >
+    # ~/.cache/capx/sam3.pt > HuggingFace download (requires facebook/sam3 access).
+    if checkpoint is None:
+        env_ckpt = os.environ.get("SAM3_CHECKPOINT")
+        if env_ckpt and os.path.exists(env_ckpt):
+            checkpoint = env_ckpt
+        else:
+            local_default = os.path.expanduser("~/.cache/capx/sam3.pt")
+            if os.path.exists(local_default):
+                checkpoint = local_default
 
     # Setup torch settings for Ampere+ GPUs as recommended
     if torch.cuda.is_available():
@@ -256,8 +269,16 @@ def main(
 
     logger.info("Loading SAM3 model...")
     try:
-        # Assuming build_sam3_image_model loads default checkpoint
-        _MODEL = build_sam3_image_model(enable_inst_interactivity=True)
+        if checkpoint is not None:
+            logger.info(f"Using local SAM3 checkpoint: {checkpoint}")
+            _MODEL = build_sam3_image_model(
+                enable_inst_interactivity=True,
+                checkpoint_path=checkpoint,
+                load_from_HF=False,
+            )
+        else:
+            # Assuming build_sam3_image_model loads default checkpoint
+            _MODEL = build_sam3_image_model(enable_inst_interactivity=True)
     except Exception as e:
         logger.error(f"Error building SAM3 model: {e}")
         raise

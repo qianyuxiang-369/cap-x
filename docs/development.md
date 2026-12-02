@@ -72,7 +72,7 @@ these clients do not decide whether an evaluation should score or exclude them.
 
 SAM3 by facebookresearch is currently not yet an accessible HuggingFace autogenerator module, so we install it as a package via third party integrations. Before using SAM 3, please request access to the checkpoints on the SAM 3 Hugging Face repo: https://github.com/facebookresearch/sam3
 
-Once accepted, you need to be authenticated to download the checkpoints (e.g. `hf auth login` after generating an access token).
+Once accepted, you need to be authenticated to download the checkpoints (e.g. `hf auth login` after generating an access token). For an existing local copy, set `SAM3_CHECKPOINT` to the checkpoint path or place it at `~/.cache/capx/sam3.pt`.
 
 ## LIBERO-PRO installation
 
