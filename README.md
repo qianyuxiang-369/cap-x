@@ -101,10 +101,11 @@ See [docs/behavior-tasks.md](docs/behavior-tasks.md) for task details and expect
 ### Optional extras
 
 ```bash
-uv sync --extra verl             # RL training with VeRL/GRPO
 uv sync --extra contactgraspnet  # Contact-GraspNet grasp planning
 uv sync --extra curobo           # cuRobo GPU-accelerated IK & motion planning (requires CUDA)
 ```
+
+For the VeRL/GRPO extra, follow the [Python 3.12 RL setup](docs/rl-training.md).
 
 ## Quick Start
 
