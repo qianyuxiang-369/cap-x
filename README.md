@@ -191,6 +191,7 @@ uv run --no-sync --active capx/envs/launch.py \
 | [Adding APIs](docs/adding-apis.md) | Implementing and registering new robot control APIs |
 | [Configuration](docs/configuration.md) | YAML format, CLI flags, LLM provider setup |
 | [Reproduction](docs/reproduction.md) | Paper settings, CLI defaults and controlled model comparisons |
+| [Molmo2 Service](docs/molmo-service.md) | Optional local image point prompting |
 | [LIBERO-PRO Tasks](docs/libero-tasks.md) | Setup, running any of 130+ LIBERO tasks, suite reference |
 | [BEHAVIOR Tasks](docs/behavior-tasks.md) | Setup, R1Pro tasks, expected baselines, environment variables |
 | [Development](docs/development.md) | Testing, linting, LIBERO/GraspNet setup, checkpoints, known issues |
