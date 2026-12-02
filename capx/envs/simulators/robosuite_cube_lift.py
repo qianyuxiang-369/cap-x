@@ -172,7 +172,7 @@ class FrankaRobosuiteCubeLiftLowLevel(RobosuiteBaseEnv):
 
     def get_observation(self) -> dict[str, Any]:
         """Get observation in FrankaPickPlaceLowLevel format."""
-        robosuite_obs = self.robosuite_env._get_observations()
+        robosuite_obs = self.robosuite_env._get_observations(force_update=True)
         pose_dict = self._cube_pose_dict(robosuite_obs)
         cube_pose_array = np.stack(
             [

@@ -129,13 +129,10 @@ class RobosuiteBaseEnv(BaseEnv):
         return action
 
     def _do_robosuite_step(self, action: np.ndarray) -> None:
-        """Step robosuite with the given action, handling render skipping."""
+        """Step physics without refreshing camera observations for the video recorder."""
         sliced = action[:self._ACTION_SLICE] if self._ACTION_SLICE != 0 else action
-        need_render = (self._record_frames and self._sim_step_count % self._subsample_rate == 0) or hasattr(self, "viser_server")
-        if need_render:
-            self.robosuite_env.step(sliced)
-        else:
-            self.robosuite_env.step(sliced, skip_render_images=True)
+        # Perception refreshes on observation reads. Video capture renders its own frames.
+        self.robosuite_env.step(sliced, skip_render_images=True)
 
     def _step_once(self) -> None:
         """Execute one simulation step with current control state."""

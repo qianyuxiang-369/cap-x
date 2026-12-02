@@ -237,7 +237,7 @@ class RobosuiteTwoArmLiftEnv(BaseEnv):
             action = np.concatenate([robot0_action, robot1_action])
 
             # Step the environment
-            self.robosuite_env.step(action)
+            self.robosuite_env.step(action, skip_render_images=True)
             self._sim_step_count += 1
 
             if hasattr(self, "viser_server") and self._sim_step_count % self._subsample_rate == 0:
@@ -278,7 +278,7 @@ class RobosuiteTwoArmLiftEnv(BaseEnv):
             action = np.concatenate([robot0_action, robot1_action])
 
             # Step the environment
-            self.robosuite_env.step(action)
+            self.robosuite_env.step(action, skip_render_images=True)
             self._sim_step_count += 1
 
             if hasattr(self, "viser_server") and self._sim_step_count % self._subsample_rate == 0:
@@ -328,7 +328,7 @@ class RobosuiteTwoArmLiftEnv(BaseEnv):
             action = np.concatenate([robot0_action, robot1_action])
 
             # Step the environment
-            self.robosuite_env.step(action)
+            self.robosuite_env.step(action, skip_render_images=True)
             self._sim_step_count += 1
 
             if hasattr(self, "viser_server") and self._sim_step_count % self._subsample_rate == 0:
@@ -367,7 +367,7 @@ class RobosuiteTwoArmLiftEnv(BaseEnv):
         robot1_action = np.concatenate([robot1_joints, [1.0 - self._gripper_fraction_1 * 2.0]])
         action = np.concatenate([robot0_action, robot1_action])
 
-        self.robosuite_env.step(action)
+        self.robosuite_env.step(action, skip_render_images=True)
         self._sim_step_count += 1
 
         if hasattr(self, "viser_server") and self._sim_step_count % self._subsample_rate == 0:
@@ -460,7 +460,7 @@ class RobosuiteTwoArmLiftEnv(BaseEnv):
 
     def get_observation(self) -> dict[str, Any]:
         """Get observation in FrankaPickPlaceLowLevel format."""
-        robosuite_obs = self.robosuite_env._get_observations()
+        robosuite_obs = self.robosuite_env._get_observations(force_update=True)
         pose_dict = self._pot_pose_dict(robosuite_obs)
 
         # Store pot poses explicitly
