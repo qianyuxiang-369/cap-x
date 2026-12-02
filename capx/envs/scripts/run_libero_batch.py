@@ -13,6 +13,7 @@ import pathlib
 import tyro
 from capx.envs.launch import LaunchArgs
 from capx.envs.launch import main as launch_main
+from capx.integrations.libero import load_libero_init_states
 
 # Import Libero to discover tasks
 try:
@@ -100,9 +101,7 @@ def main(args: LiberoBatchLaunchArgs) -> None:
             
             # Determine number of initial states (trials)
             try:
-                # We force weights_only=False because Libero checkpoints might be old
-                import torch
-                init_states = task_suite.get_task_init_states(task_id)
+                init_states = load_libero_init_states(task_suite, task_id)
                 assert init_states is not None, f"No initial states found for task {task_name}"
                 num_trials = len(init_states)
             except Exception as e:

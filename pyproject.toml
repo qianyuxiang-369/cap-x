@@ -197,6 +197,7 @@ extend-exclude = [
 
 
 [tool.setuptools.package-data]
+"capx.integrations.libero" = ["task_data/LICENSE", "task_data/README.md", "task_data/bddl_files/*/*.bddl", "task_data/init_files/*/*.pruned_init"]
 "capx.envs" = [
   "assets/ur5_pick_place/*.xml",
   "assets/ur5_pick_place/ur5e/*.obj",

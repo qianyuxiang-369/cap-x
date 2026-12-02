@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 os.environ["TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"] = "1"
@@ -42,6 +43,39 @@ def _extract_language_from_bddl(bddl_path: str) -> str | None:
     return None
 
 
+_VENDORED_LIBERO = Path(__file__).resolve().parents[2] / "third_party" / "LIBERO-PRO" / "libero"
+_TASK_DATA = Path(__file__).with_name("task_data")
+
+
+def _resolve_task_file(configured_root: str, data_dir: str, folder: str, filename: str) -> Path:
+    relative = Path(folder) / filename
+    candidates = (
+        Path(configured_root) / relative,
+        _VENDORED_LIBERO / "libero" / data_dir / relative,
+        _TASK_DATA / data_dir / relative,
+    )
+    for path in candidates:
+        if path.is_file():
+            return path
+    checked = ", ".join(str(path) for path in candidates)
+    raise FileNotFoundError(f"LIBERO task file {filename!r} was not found. Checked {checked}")
+
+
+def load_libero_init_states(task_suite: Any, task_id: int) -> Any:
+    """Load initial states for both the simulator and batch planning."""
+    try:
+        return task_suite.get_task_init_states(task_id)
+    except FileNotFoundError:
+        import torch
+        from libero.utils import get_libero_path
+
+        task = task_suite.get_task(task_id)
+        path = _resolve_task_file(
+            get_libero_path("init_states"), "init_files", task.problem_folder, task.init_states_file,
+        )
+        return torch.load(path, weights_only=False)
+
+
 def load_libero_task(
     suite_name: str,
     task_id: int,
@@ -56,13 +90,10 @@ def load_libero_task(
 
     Reference: https://github.com/Lifelong-Robot-Learning/LIBERO
     """
-    # Prefer vendored third_party/LIBERO if present, then fall back to installed package
-    import os
     import sys
 
-    here = os.path.dirname(os.path.abspath(__file__))
-    vendor_root = os.path.normpath(os.path.join(here, "..", "..", "third_party", "LIBERO-PRO"))
-    if os.path.isdir(vendor_root) and vendor_root not in sys.path:
+    vendor_root = str(_VENDORED_LIBERO)
+    if _VENDORED_LIBERO.is_dir() and vendor_root not in sys.path:
         sys.path.append(vendor_root)
     try:
         from libero import benchmark  # type: ignore[import-not-found]
@@ -72,32 +103,15 @@ def load_libero_task(
         raise ModuleNotFoundError(
             "LIBERO not available; add submodule or run `uv sync --extra libero`."
         ) from e
-    import os
-
     # setting help=True will print the available benchmarks
     benchmark_dict = benchmark.get_benchmark_dict(help=False)
     task_suite = benchmark_dict[suite_name]()
     task = task_suite.get_task(task_id)
 
-    bddl_file_path = os.path.join(
-        get_libero_path("bddl_files"), task.problem_folder, task.bddl_file
-    )
-
-    if not os.path.exists(bddl_file_path):
-        # Fallback: try to locate BDDL files relative to this file
-        # This handles cases where get_libero_path returns incorrect relative paths
-        here = os.path.dirname(os.path.abspath(__file__))
-        # Path: capx/integrations/libero/../../third_party/LIBERO-PRO/libero/libero/bddl_files
-        fallback_bddl_root = os.path.abspath(
-            os.path.join(here, "..", "..", "third_party", "LIBERO-PRO", "libero", "libero", "bddl_files")
-        )
-        fallback_path = os.path.join(fallback_bddl_root, task.problem_folder, task.bddl_file)
-
-        if os.path.exists(fallback_path):
-            print(f"Found BDDL file at fallback path: {fallback_path}")
-            bddl_file_path = fallback_path
-        else:
-            print(f"Error: BDDL file not found at {bddl_file_path} OR {fallback_path}")
+    bddl_file_path = str(_resolve_task_file(
+        get_libero_path("bddl_files"), "bddl_files", task.problem_folder, task.bddl_file,
+    ))
+    init_states = load_libero_init_states(task_suite, task_id)
 
     env_args = {
         "bddl_file_name": bddl_file_path,
@@ -115,38 +129,6 @@ def load_libero_task(
     task_language = _extract_language_from_bddl(bddl_file_path)
     if not task_language:
         task_language = task.language
-
-    # Handle init states path resolution
-    # Libero's get_task_init_states uses get_libero_path("init_states") internally
-    # We need to manually load them if the default path fails
-    try:
-        init_states = task_suite.get_task_init_states(task_id)
-        print(f"Loaded init states for task {task_id} in suite {suite_name}")
-    except (FileNotFoundError, OSError):
-        print(f"Warning: Could not load init states for task {task_id} in suite {suite_name}")
-        # Fallback for init states
-        init_states_path = os.path.join(
-            get_libero_path("init_states"), task.problem_folder, task.init_states_file
-        )
-
-        if not os.path.exists(init_states_path):
-             here = os.path.dirname(os.path.abspath(__file__))
-             fallback_init_root = os.path.abspath(
-                os.path.join(here, "..", "third_party", "LIBERO-PRO", "libero", "libero", "init_files")
-             )
-             fallback_init_path = os.path.join(fallback_init_root, task.problem_folder, task.init_states_file)
-
-             if os.path.exists(fallback_init_path):
-                 print(f"Found init states file at fallback path: {fallback_init_path}")
-                 import torch
-                 init_states = torch.load(fallback_init_path)
-             else:
-                 print(f"Error: Init states file not found at {init_states_path} OR {fallback_init_path}")
-                 raise
-        else:
-             # If path exists but load failed for other reasons, try loading directly with explicit path
-             import torch
-             init_states = torch.load(init_states_path)
 
     handle = LiberoHandle(
         env=env,
