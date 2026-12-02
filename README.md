@@ -183,6 +183,14 @@ uv run --no-sync --active capx/envs/launch.py \
 
 ---
 
+### Interactive Web UI preview
+
+The Web UI shows the camera view, robot execution events, and the model's
+multi-turn decisions. Launch with the Interactive Web UI command above and
+open the printed URL. See the [Web UI guide](web-ui/README.md) for frontend
+development and the [screenshot in PR #7](https://github.com/capgym/cap-x/pull/7/files)
+for a visual preview.
+
 ## Documentation
 
 | Guide | Contents |
