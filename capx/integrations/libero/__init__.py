@@ -19,8 +19,10 @@ class LiberoHandle:
     def reset(self, seed: int | None = None) -> tuple[Any, dict[str, Any]]:
         self.env.seed(seed)
         obs = self.env.reset()
-        if self.init_states is not None:
-            self.env.set_init_state(self.init_states[0])
+        if self.init_states is not None and len(self.init_states):
+            # Benchmark trial IDs are one-based. Without a seed, use the first state.
+            index = 0 if seed is None else (seed - 1) % len(self.init_states)
+            obs = self.env.set_init_state(self.init_states[index])
         return obs, {}
 
     def step(self, action: list[float]) -> tuple[Any, float, bool, dict[str, Any]]:
