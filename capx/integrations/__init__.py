@@ -127,11 +127,13 @@ register_api(
 register_api("FrankaRealReducedSkillLibraryControlApi", lambda env: FrankaControlApiReducedSkillLibrary(env, tcp_offset=[0.0, 0.0, -0.157], real = True))
 register_api("FrankaRealControlApi", lambda env: FrankaControlApi(env, tcp_offset=[0.0, 0.0, -0.157], real = True))
 
-try:
+def _make_r1pro_api(env):
     from .r1pro.control import R1ProControlApi
-    register_api("R1ProControlApi", lambda env: R1ProControlApi(env, use_sam3=True))
-except ImportError:
-    print("R1Pro not installed, skipping R1Pro APIs")
+
+    return R1ProControlApi(env, use_sam3=True)
+
+
+register_api("R1ProControlApi", _make_r1pro_api)
 
 if _libero_available:
     register_api("FrankaLiberoPrivilegedApi", FrankaLiberoPrivilegedApi)

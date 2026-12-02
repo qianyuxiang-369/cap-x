@@ -61,10 +61,16 @@ except Exception:
     print("LIBERO not installed!")
     # traceback.print_exc()
 
-try:
-    from .r1pro_b1k import R1ProBehaviourLowLevel
-    register_env("r1pro_b1k_low_level", R1ProBehaviourLowLevel)
-except Exception:
-    # import traceback
-    print("R1Pro not installed!")
-    # traceback.print_exc()
+def _make_behavior_env(**kwargs):
+    try:
+        from .r1pro_b1k import R1ProBehaviourLowLevel
+    except ImportError as exc:
+        raise ModuleNotFoundError(
+            "BEHAVIOR requires the pinned b1k environment. From the repository root, run "
+            "'git submodule update --init --recursive capx/third_party/b1k', then follow "
+            "docs/behavior-tasks.md and activate capx/third_party/b1k/.venv."
+        ) from exc
+    return R1ProBehaviourLowLevel(**kwargs)
+
+
+register_env("r1pro_b1k_low_level", _make_behavior_env)

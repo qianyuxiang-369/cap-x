@@ -13,14 +13,21 @@ BEHAVIOR tasks use the [BEHAVIOR-1K](https://behavior.stanford.edu/) benchmark v
 From the repo root:
 
 ```bash
-# Clone the BEHAVIOR-1K submodule (hosted separately)
-
+# Initialize the pinned BEHAVIOR-1K checkout.
+git submodule update --init --recursive capx/third_party/b1k
 cd capx/third_party/b1k
 ./uv_install.sh --dataset
 cd ../../..
 ```
 
 This single command installs OmniGibson, Isaac Sim, BDDL, cuRobo, downloads robot assets, BEHAVIOR-1K scene/object assets, and 2025 challenge task instances.
+
+Use the installer's virtual environment for BEHAVIOR runs. Check the import before launching a task:
+
+```bash
+source capx/third_party/b1k/.venv/bin/activate
+python -c 'import omnigibson; print(omnigibson.__file__)'
+```
 
 To auto-accept all licenses (non-interactive):
 
