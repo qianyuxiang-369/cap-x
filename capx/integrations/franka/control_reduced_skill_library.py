@@ -38,8 +38,12 @@ class FrankaControlApiReducedSkillLibrary(FrankaControlApiReduced):
         is_handover: bool = False,
         real: bool = False,
         use_sam3: bool = True,
+        use_molmo: bool = True,
     ) -> None:
-        super().__init__(env, tcp_offset=tcp_offset, bimanual=bimanual, is_handover=is_handover, real=real, use_sam3=use_sam3)
+        super().__init__(
+            env, tcp_offset=tcp_offset, bimanual=bimanual, is_handover=is_handover,
+            real=real, use_sam3=use_sam3, use_molmo=use_molmo,
+        )
 
     def functions(self) -> dict[str, Any]:
         fns = super().functions()

@@ -49,6 +49,7 @@ class FrankaControlApiReducedExampleless(FrankaControlApiReduced):
         is_handover: bool = False,
         bimanual: bool = False,
         use_sam3: bool = True,
+        use_molmo: bool = True,
     ) -> None:
         super().__init__(
             env,
@@ -58,6 +59,7 @@ class FrankaControlApiReducedExampleless(FrankaControlApiReduced):
             is_handover=is_handover,
             bimanual=bimanual,
             use_sam3=use_sam3,
+            use_molmo=use_molmo,
         )
 
     def functions(self) -> dict[str, Any]:

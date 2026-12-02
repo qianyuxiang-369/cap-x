@@ -28,6 +28,9 @@ register_api("FrankaControlPrivilegedApi", FrankaControlPrivilegedApi)
 register_api("FrankaControlApi", lambda env: FrankaControlApi(env, use_sam3=True))
 register_api("FrankaControlApiReduced", FrankaControlApiReduced)
 register_api(
+    "FrankaControlApiReducedNoMolmo", lambda env: FrankaControlApiReduced(env, use_molmo=False)
+)
+register_api(
     "FrankaControlApiReducedBimanual", lambda env: FrankaControlApiReduced(env, bimanual=True)
 )
 register_api(
@@ -44,8 +47,16 @@ register_api(
     lambda env: FrankaControlApiReduced(env, tcp_offset=[0.0, 0.0, -0.0158]),
 )
 register_api("FrankaControlApiReducedExampleless", FrankaControlApiReducedExampleless)
+register_api(
+    "FrankaControlApiReducedExamplelessNoMolmo",
+    lambda env: FrankaControlApiReducedExampleless(env, use_molmo=False),
+)
 
 register_api("FrankaControlApiReducedSkillLibrary", FrankaControlApiReducedSkillLibrary)
+register_api(
+    "FrankaControlApiReducedSkillLibraryNoMolmo",
+    lambda env: FrankaControlApiReducedSkillLibrary(env, use_molmo=False),
+)
 register_api(
     "FrankaControlApiReducedSkillLibraryBimanual",
     lambda env: FrankaControlApiReducedSkillLibrary(env, bimanual=True),

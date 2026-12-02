@@ -14,6 +14,12 @@ Key rules:
 
 Write ONLY executable Python code (no code fences). Import numpy if needed.
 """
+
+REDUCED_API_PROMPT = """You are controlling a Franka Emika robot with the API described below.
+Goal: place the red cube on top of the green cube and then open the gripper.
+Write ONLY executable Python code (no code fences). Import numpy if needed.
+"""
+
 ORACLE_CODE = """
 import numpy as np
 
@@ -56,6 +62,13 @@ class FrankaPickPlaceCodeEnv(CodeExecutionEnvBase):
     oracle_code = ORACLE_CODE
 
 
+class FrankaReducedPickPlaceCodeEnv(FrankaPickPlaceCodeEnv):
+    """Pick-and-place with a task prompt for the reduced API."""
+
+    prompt = REDUCED_API_PROMPT
+
+
 __all__ = [
     "FrankaPickPlaceCodeEnv",
+    "FrankaReducedPickPlaceCodeEnv",
 ]

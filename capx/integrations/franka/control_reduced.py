@@ -59,6 +59,7 @@ class FrankaControlApiReduced(ApiBase):
         bimanual: bool = False,
         real: bool = False,
         use_sam3: bool = True,
+        use_molmo: bool = True,
     ) -> None:
         super().__init__(env)
         self._TCP_OFFSET = np.array(tcp_offset, dtype=np.float64)
@@ -77,8 +78,10 @@ class FrankaControlApiReduced(ApiBase):
             print("init owlvit det fn")
             self.sam2_seg_fn = init_sam2()
             print("init sam2 seg fn")
-        self.molmo_point_fn = init_molmo()
-        print("init molmo point fn")
+        self.use_molmo = use_molmo
+        if self.use_molmo:
+            self.molmo_point_fn = init_molmo()
+            print("init molmo point fn")
 
         self.ik_solve_fn = init_pyroki()
         self.trajopt_plan_fn = init_pyroki_trajopt()
@@ -91,8 +94,9 @@ class FrankaControlApiReduced(ApiBase):
     def functions(self) -> dict[str, Any]:
         fns = {
             "get_observation": self.get_observation,
-            "point_prompt_molmo": self.point_prompt_molmo,
         }
+        if self.use_molmo:
+            fns["point_prompt_molmo"] = self.point_prompt_molmo
         if self.use_sam3:
             fns["segment_sam3_text_prompt"] = self.segment_sam3_text_prompt
             fns["segment_sam3_point_prompt"] = self.segment_sam3_point_prompt
@@ -305,7 +309,7 @@ class FrankaControlApiReduced(ApiBase):
 
         Example:
             >>> rgb = obs["robot0_robotview"]["images"]["rgb"]
-            >>> masks = segment_sam3(rgb, text_prompt="red mug")
+            >>> masks = segment_sam3_text_prompt(rgb, text_prompt="red mug")
         """
         self._log_step("SAM3 Text Segmentation", f"Running SAM3 text-prompt: '{text_prompt}' …", images=rgb)
         results = self.sam3_seg_fn(rgb, text_prompt=text_prompt)
@@ -405,12 +409,10 @@ class FrankaControlApiReduced(ApiBase):
                 Confidence score for each candidate grasp.
 
         Example:
+            Use a mask returned by a segmentation tool for the target object.
+
             >>> cam = obs["robot0_robotview"]
-            >>> rgb = cam["images"]["rgb"]
             >>> depth = cam["images"]["depth"]
-            >>> sam3_results = sam3_seg_fn(rgb, text_prompt="red mug")
-            >>> best = max(sam3_results, key=lambda d: d["score"])
-            >>> mask = best["mask"]
             >>> K = cam["intrinsics"]
             >>> grasp_poses, grasp_scores = plan_grasp(
             ...     depth=depth,
