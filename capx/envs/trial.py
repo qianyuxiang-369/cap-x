@@ -83,6 +83,7 @@ def _build_log_lines(
     *,
     prefix: str = "",
     stderr_override: str | None = None,
+    format_fallback_count: int = 0,
 ) -> list[str]:
     """Build the standard log-line list used for both normal and timeout summaries."""
     stderr = stderr_override if stderr_override is not None else info_step.get("stderr", "")
@@ -102,6 +103,7 @@ def _build_log_lines(
         f"  Num Regenerations: {num_regenerations}",
         f"  Num Finishes: {num_finishes}",
         f"  Num Code Blocks: {num_code_blocks}",
+        f"  Format Fallback Count: {format_fallback_count}",
         "-" * 100,
     ])
     return lines
@@ -522,7 +524,7 @@ def _handle_multi_turn_step(
     turn_frames: list[np.ndarray] | None = None,
     wrist_turn_frames: list[np.ndarray] | None = None,
     wrist_base64_history: list[str] | None = None,
-) -> tuple[str, str | None, str | None, dict | None, list | None]:
+) -> tuple[str, str | None, str | None, dict | None, list | None, bool]:
     """Execute one multi-turn decision step.
 
     Captures visual feedback, builds the decision prompt, queries the model,
@@ -535,8 +537,7 @@ def _handle_multi_turn_step(
             differencing with multiview.
 
     Returns:
-        (decision, new_code, reasoning, multiturn_ensemble_entry)
-        where decision is "regenerate", "finish", or "continue".
+        The parsed decision, code, reasoning, ensemble artifacts, prompt, and fallback flag.
     """
     use_wrist = config.get("use_wrist_camera", False)
 
@@ -620,9 +621,9 @@ def _handle_multi_turn_step(
         content = _query_model(args, decision_prompt)
 
     reasoning = content["reasoning"]
-    decision, new_code = _parse_multi_turn_decision(content["content"])
+    decision, new_code, format_fallback = _parse_multi_turn_decision(content["content"])
 
-    return decision, new_code, reasoning, multiturn_ensemble_entry, decision_prompt
+    return decision, new_code, reasoning, multiturn_ensemble_entry, decision_prompt, format_fallback
 
 
 # ---------------------------------------------------------------------------
@@ -675,6 +676,8 @@ def _run_single_trial(
     stderr_history: list[str] = []
     num_regenerations = 0
     num_finishes = 0
+    format_fallback_count = 0
+    decision_format_error = False
     info_step: dict[str, Any] = {"sandbox_rc": -1, "stdout": "", "stderr": ""}
     reward = 0.0
     terminated = truncated = False
@@ -819,7 +822,7 @@ def _run_single_trial(
                         frame_start, frame_end,
                     )
 
-            decision, new_code, mt_reasoning, mt_ensemble, decision_prompt = _handle_multi_turn_step(
+            decision, new_code, mt_reasoning, mt_ensemble, decision_prompt, format_fallback = _handle_multi_turn_step(
                 env, obs, args, config, visual_differencing_args,
                 multi_turn_prompt, code_blocks, code_block_idx, info_step,
                 task_description, visual_feedback_imgs, visual_feedback_base64_history,
@@ -828,6 +831,10 @@ def _run_single_trial(
                 wrist_turn_frames=wrist_turn_frames,
                 wrist_base64_history=wrist_base64_history,
             )
+            if format_fallback:
+                format_fallback_count += 1
+                if partial_artifacts is not None:
+                    partial_artifacts["format_fallback_count"] = format_fallback_count
 
             if mt_ensemble is not None:
                 mt_ensemble["regeneration"] = num_regenerations + 1
@@ -835,12 +842,13 @@ def _run_single_trial(
 
             if decision == "regenerate":
                 print("Model chose to regenerate code")
-                new_blocks = _extract_code(new_code)
+                new_blocks = [new_code]
                 all_responses.append({
                     "multi_turn_prompt": decision_prompt if config.get("save_multiturn_prompts", False) else None,
                     "block_idx": [code_block_idx],
                     "code_blocks": new_blocks,
                     "decision": "regenerate",
+                    "format_fallback": format_fallback,
                     "reasoning": mt_reasoning if mt_reasoning is not None else "",
                 })
                 del code_blocks[code_block_idx:]
@@ -864,6 +872,12 @@ def _run_single_trial(
                 num_finishes += 1
                 if partial_artifacts is not None:
                     partial_artifacts["num_finishes"] = num_finishes
+                break
+
+            else:
+                decision_format_error = True
+                all_responses.append({"decision": "invalid", "reasoning": mt_reasoning or ""})
+                print("Model response lacked a valid multi-turn decision")
                 break
 
         print(f"Code block {code_block_idx} done")
@@ -907,6 +921,7 @@ def _run_single_trial(
         final_code, info_step, reward, terminated, truncated,
         num_regenerations, num_finishes, num_code_blocks,
         stderr_override=stderr,
+        format_fallback_count=format_fallback_count,
     )
 
     code_path = _save_trial_artifacts(
@@ -959,6 +974,8 @@ def _run_single_trial(
         num_regenerations=num_regenerations,
         num_finishes=num_finishes,
         num_code_blocks=num_code_blocks,
+        format_fallback_count=format_fallback_count,
+        decision_format_error=decision_format_error,
     )
 
 

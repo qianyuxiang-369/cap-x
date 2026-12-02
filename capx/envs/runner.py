@@ -346,6 +346,7 @@ def _build_timeout_summary(
         final_code, info_step, reward, terminated, truncated,
         num_regenerations, num_finishes, num_code_blocks,
         prefix=f"Trial {trial} timed out after {timeout_seconds} seconds.",
+        format_fallback_count=pa.get("format_fallback_count", 0),
     )
 
     code_path = _save_trial_artifacts(
@@ -375,4 +376,5 @@ def _build_timeout_summary(
         num_regenerations=num_regenerations,
         num_finishes=num_finishes,
         num_code_blocks=num_code_blocks,
+        format_fallback_count=pa.get("format_fallback_count", 0),
     )

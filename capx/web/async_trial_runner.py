@@ -223,6 +223,7 @@ async def run_trial_async(
         code_block_metadata: list[dict] = []
         code_block_idx = 0
         num_regenerations = 0
+        format_fallback_count = 0
         num_finishes = 0
         all_responses: list[dict] = []
         visual_feedback_imgs = []
@@ -762,18 +763,16 @@ async def run_trial_async(
 
                 await mt_stream_task
 
-                if not mt_content:
-                    logger.warning("Model returned empty response for multi-turn decision, defaulting to finish")
-                    decision, new_code = "finish", None
-                    reasoning = None
-                else:
-                    reasoning = mt_reasoning
-                    decision, new_code = _parse_multi_turn_decision(mt_content)
-                    conversation = [*multi_turn_decision_prompt, {"role": "assistant", "content": mt_content}]
+                reasoning = mt_reasoning
+                decision, new_code, format_fallback = _parse_multi_turn_decision(mt_content)
+                format_fallback_count += int(format_fallback)
+                if decision == "invalid":
+                    raise RuntimeError("Model response lacked a valid multi-turn decision")
+                conversation = [*multi_turn_decision_prompt, {"role": "assistant", "content": mt_content}]
 
                 if decision == "regenerate":
                     logger.info("Model chose to regenerate code")
-                    new_blocks = _extract_code(new_code)
+                    new_blocks = [new_code]
 
                     await emit(ModelStreamingEndEvent(
                         session_id=session.session_id,
@@ -788,6 +787,7 @@ async def run_trial_async(
                         "block_idx": [code_block_idx],
                         "code_blocks": new_blocks,
                         "decision": "regenerate",
+                        "format_fallback": format_fallback,
                         "reasoning": reasoning if reasoning else "",
                     })
 
@@ -949,6 +949,7 @@ async def run_trial_async(
             num_regenerations=num_regenerations,
             num_finishes=num_finishes,
             num_code_blocks=len(code_blocks),
+            format_fallback_count=format_fallback_count,
         )
 
     except asyncio.CancelledError as e:

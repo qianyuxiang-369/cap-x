@@ -66,6 +66,8 @@ class TrialSummary:
     num_regenerations: int = 0
     num_finishes: int = 0
     num_code_blocks: int = 0
+    format_fallback_count: int = 0
+    decision_format_error: bool = False
 
 
 def run_server_proc(api_cfg) -> multiprocessing.Process:
@@ -309,19 +311,32 @@ def _build_multi_turn_decision_prompt(
     return multi_turn_decision_prompt
 
 
-def _parse_multi_turn_decision(content: str) -> tuple[str, str | None]:
-    """Parses the multi-turn decision response from the model
+_FENCED_BLOCK = re.compile(
+    r"^[ \t]*(?P<fence>`{3,}|~{3,})[ \t]*(?P<language>[^\r\n]*)\r?\n"
+    r"(?P<code>.*?)^[ \t]*(?P=fence)[ \t]*$",
+    re.MULTILINE | re.DOTALL,
+)
 
-    Args:
-        content: The model's response to the multi-turn decision prompt
 
-    Returns:
-        A tuple containing the decision and the new code (if any)
-    """
-    if content is not None and ("REGENERATE" in content):
-        return "regenerate", content.split("REGENERATE")[1].strip()  # new code
-    else:
-        return "finish", content
+def _parse_multi_turn_decision(content: str | None) -> tuple[str, str | None, bool]:
+    """Return the decision, executable code, and whether fenced-code fallback was used."""
+    content = (content or "").replace("\r\n", "\n")
+    outside_fences = _FENCED_BLOCK.sub("", content)
+    if re.search(r"^[ \t]*FINISH[ \t]*$", outside_fences, re.MULTILINE):
+        return "finish", None, False
+
+    regenerate = re.search(r"^[ \t]*REGENERATE[ \t]*$", outside_fences, re.MULTILINE)
+    for block in _FENCED_BLOCK.finditer(content):
+        language = block["language"].strip().lower()
+        code = block["code"].strip()
+        if code and (language in {"python", "python3", "py"} or (regenerate and not language)):
+            return "regenerate", code, regenerate is None
+
+    if regenerate and not _FENCED_BLOCK.search(content):
+        code = outside_fences[regenerate.end():].strip()
+        if code and not code.startswith(("```", "~~~")):
+            return "regenerate", code, False
+    return "invalid", None, False
 
 
 def _get_vdm_task_context(prompt_text: str) -> str:
